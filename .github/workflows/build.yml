@@ -14,16 +14,31 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Unzip the newest zip
+      - name: Unzip the zip uploaded last
         run: |
-          zip="$(ls *.zip | sort -V | tail -1)"
-          echo "Using $zip"
+          best=""; bestt=0
+          for z in *.zip; do
+            t="$(git log -1 --format=%ct -- "$z")"
+            if [ "$t" -ge "$bestt" ]; then best="$z"; bestt="$t"; fi
+          done
+          echo "Using: $best"
           mkdir /tmp/src
-          unzip -q "$zip" -d /tmp/src
+          unzip -q "$best" -d /tmp/src
           settings="$(find /tmp/src -name settings.gradle.kts | head -1)"
-          if [ -z "$settings" ]; then echo "No Android project in $zip"; exit 1; fi
+          if [ -z "$settings" ]; then echo "No Android project in $best"; exit 1; fi
           echo "ROOT=$(dirname "$settings")" >> "$GITHUB_ENV"
+
+      - name: Fix java.util.Properties in app/build.gradle.kts (older zips)
+        run: |
+          f="$ROOT/app/build.gradle.kts"
+          if grep -q 'java\.util\.Properties()' "$f"; then
+            sed -i 's/java\.util\.Properties()/Properties()/' "$f"
+            grep -q '^import java.util.Properties' "$f" || sed -i '1i import java.util.Properties' "$f"
+            echo "Patched $f"
+          fi
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
