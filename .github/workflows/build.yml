@@ -24,11 +24,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Unzip the app (if the zip is in the repo)
+        run: |
+          z=$(find . -maxdepth 2 -iname '*.zip' -not -path './.git/*' | sort -V | tail -n 1)
+          if [ -n "$z" ]; then
+            echo "Zip argame: $z"
+            mkdir -p _app
+            unzip -q -o "$z" -d _app
+            ls -la _app
+          else
+            echo "Zip hin argamne; faayiliin repo keessa jiran fayyadama."
+          fi
+
       - name: Find project folder
         run: |
-          f=$(find . -maxdepth 3 -name settings.gradle.kts -not -path './.git/*' | head -n 1)
+          if [ -d _app ]; then root=_app; else root=.; fi
+          f=$(find "$root" -maxdepth 3 -name settings.gradle.kts -not -path '*/.git/*' | head -n 1)
           if [ -z "$f" ]; then
-            echo "::error::settings.gradle.kts hin argamne. Faayiliin app GitHub irratti hin ol-kaa'amne."
+            echo "::error::settings.gradle.kts hin argamne. Zip ykn faayiliin app GitHub irratti hin ol-kaa'amne."
             exit 1
           fi
           d=$(dirname "$f")
